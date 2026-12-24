@@ -2,23 +2,35 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
+import authRoutes from "./routes/authRoutes.js";
+
 dotenv.config();
 
 const app = express();
 
-app.use(cors({
-  origin: "http://localhost:5173"
-}));
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+  }),
+);
 
 app.use(express.json());
+
+// Authentication routes
+app.use("/api/auth", authRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "Slotify backend is running!"
+    message: "Slotify backend is running!",
   });
 });
-
+app.get("/api/check", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "it is working i create this api",
+  });
+});
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {

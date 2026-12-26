@@ -1,4 +1,4 @@
-
+import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import Doctor from "../models/Doctor.js";
@@ -49,7 +49,8 @@ const createDoctor = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Experience and consultation fee must be valid non-negative numbers",
+        message:
+          "Experience and consultation fee must be valid non-negative numbers",
       });
     }
 
@@ -92,8 +93,10 @@ const createDoctor = async (req, res) => {
       });
 
       // 8. Return doctor details
-      const doctor = await Doctor.findById(newDoctor._id)
-        .populate("user", "name email role");
+      const doctor = await Doctor.findById(newDoctor._id).populate(
+        "user",
+        "name email role",
+      );
 
       return res.status(201).json({
         success: true,
@@ -115,4 +118,85 @@ const createDoctor = async (req, res) => {
   }
 };
 
-export { createDoctor };
+const getAllDoctors = async (req, res) => {
+  try {
+    const { search, specialization } = req.query;
+
+    // Build MongoDB filter
+    const filter = {
+      isAvailable: true,
+    };
+
+    // Filter by specialization
+    if (specialization) {
+      filter.specialization = {
+        $regex: specialization,
+        $options: "i",
+      };
+    }
+
+    // Search by doctor's name
+    if (search) {
+      const users = await User.find({
+        name: {
+          $regex: search,
+          $options: "i",
+        },
+        role: "doctor",
+      }).select("_id");
+
+      const userIds = users.map((user) => user._id);
+
+      filter.user = {
+        $in: userIds,
+      };
+    }
+
+    const doctors = await Doctor.find(filter)
+      .populate("user", "name email");
+
+    return res.status(200).json({
+      success: true,
+      count: doctors.length,
+      doctors,
+    });
+  } catch (error) {
+    console.error("Get All Doctors Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch doctors",
+    });
+  }
+};
+const getDoctorById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid doctor Id",
+      });
+    }
+    const doctor = await Doctor.findById(id).populate("user", "name email");
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      doctor,
+    });
+  } catch (error) {
+    console.error("Get Doctor By ID Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch doctor profile",
+    });
+  }
+};
+
+export { createDoctor ,getAllDoctors,getDoctorById };

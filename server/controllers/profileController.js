@@ -11,7 +11,7 @@ export const getProfile = async(req,res)=>{
                 message:"user not found",
             });
         }
-        return res.status(500).json({
+        return res.status(200).json({
             success:true,
             message:"Profile fetched Successfully",
             user,

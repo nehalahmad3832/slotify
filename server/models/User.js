@@ -25,14 +25,8 @@ const userSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["customer", "admin"],
-      default: "customer",
-    },
-
-    business: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Business",
-      default: null,
+      enum: ["patient", "doctor", "admin"],
+      default: "patient",
     },
 
     isActive: {

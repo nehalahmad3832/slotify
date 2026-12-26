@@ -2,7 +2,7 @@ import express from "express";
 
 import { getProfile,updateProfile,changePassword } from "../controllers/profileController.js";
 import authMiddleware from "../middleware/authMiddleware.js";
-import { Route } from "react-router-dom";
+
 
 const router = express.Router();
 

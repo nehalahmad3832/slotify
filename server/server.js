@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
+import doctorRoutes from "./routes/doctorRoutes.js";
 
 dotenv.config();
 
@@ -20,11 +21,12 @@ app.use(express.json());
 // Authentication routes
 app.use("/api/auth", authRoutes);
 app.use("/api/profile",profileRoutes)
+app.use("/api/doctors",doctorRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "Slotify backend is running!",
+    message: "MediSlot backend is running!"
   });
 });
 app.get("/api/check", (req, res) => {

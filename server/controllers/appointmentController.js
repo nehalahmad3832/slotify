@@ -222,3 +222,58 @@ export const confirmAppointment = async (req, res) => {
     });
   }
 };
+
+export const getMyAppointments = async (req, res) => {
+  try {
+    const { status } = req.query;
+
+    const allowedStatuses = [
+      "pending",
+      "confirmed",
+      "cancelled",
+      "completed",
+    ];
+
+    // Validate status filter
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment status",
+      });
+    }
+
+    // Build database query
+    const query = {
+      patient: req.user._id,
+    };
+
+    // Add status filter only when provided
+    if (status) {
+      query.status = status;
+    }
+
+    const appointments = await Appointment.find(query)
+      .populate({
+        path: "doctor",
+        select: "specialization qualification consultationFee",
+        populate: {
+          path: "user",
+          select: "name email",
+        },
+      })
+      .sort({ appointmentDate: -1, createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: appointments.length,
+      appointments,
+    });
+  } catch (error) {
+    console.error("Get My Appointments Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch appointments",
+    });
+  }
+};

@@ -1,7 +1,7 @@
 import express from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import roleMiddleware from "../middleware/roleMiddleware.js";
-import { createAppointment,confirmAppointment} from "../controllers/appointmentController.js";
+import { createAppointment,confirmAppointment,getMyAppointments} from "../controllers/appointmentController.js";
 
 const router = express.Router();
 
@@ -17,6 +17,13 @@ router.patch(
   authMiddleware,
   roleMiddleware("admin", "doctor"),
   confirmAppointment
+);
+
+router.get(
+  "/my-appointments",
+  authMiddleware,
+  roleMiddleware("patient"),
+  getMyAppointments
 );
 
 export default router;

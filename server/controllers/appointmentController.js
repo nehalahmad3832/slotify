@@ -1,0 +1,107 @@
+import mongoose from "mongoose";
+import Appointment from "../models/Appointment.js";
+import Doctor from "../models/Doctor.js";
+
+export const createAppointment = async (req, res) => {
+  try {
+    const { doctorId, appointmentDate, timeSlot, reason } = req.body;
+
+    // 1. Validate required fields
+    if (!doctorId || !appointmentDate || !timeSlot) {
+      return res.status(400).json({
+        success: false,
+        message: "Doctor, appointment date and time slot are required",
+      });
+    }
+
+    // 2. Validate doctor ID
+    if (!mongoose.Types.ObjectId.isValid(doctorId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid doctor ID",
+      });
+    }
+
+    // 3. Validate date format
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(appointmentDate)) {
+      return res.status(400).json({
+        success: false,
+        message: "Date must be in YYYY-MM-DD format",
+      });
+    }
+
+    const selectedDate = new Date(
+      `${appointmentDate}T00:00:00.000Z`
+    );
+
+    if (
+      selectedDate.toISOString().slice(0, 10) !== appointmentDate
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment date",
+      });
+    }
+
+    // 4. Prevent past appointments
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+
+    if (selectedDate < today) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot book an appointment in the past",
+      });
+    }
+
+    // 5. Check doctor availability
+    const doctor = await Doctor.findById(doctorId);
+
+    if (!doctor || !doctor.isAvailable) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found or unavailable",
+      });
+    }
+
+    // 6. Check whether the selected slot is already booked
+    const existingAppointment = await Appointment.findOne({
+      doctor: doctorId,
+      appointmentDate: selectedDate,
+      timeSlot: timeSlot.trim(),
+      status: { $in: ["pending", "confirmed"] },
+    });
+
+    if (existingAppointment) {
+      return res.status(409).json({
+        success: false,
+        message: "This time slot is already booked",
+      });
+    }
+
+    // 7. Create appointment
+    const appointment = await Appointment.create({
+      patient: req.user._id,
+      doctor: doctorId,
+      appointmentDate: selectedDate,
+      timeSlot: timeSlot.trim(),
+      reason: reason?.trim() || "",
+      status: "pending",
+    });
+
+    // 8. Send response
+    return res.status(201).json({
+      success: true,
+      message: "Appointment booked successfully. Waiting for confirmation.",
+      appointment,
+    });
+
+  } catch (error) {
+    console.error("Create Appointment Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to book appointment",
+    });
+  }
+};

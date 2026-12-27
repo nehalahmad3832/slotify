@@ -5,6 +5,7 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import doctorRoutes from "./routes/doctorRoutes.js";
+import appointmentRoutes from "./routes/appointmentRoutes.js";
 
 dotenv.config();
 
@@ -22,6 +23,7 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/profile",profileRoutes)
 app.use("/api/doctors",doctorRoutes);
+app.use("/api/appointments", appointmentRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({

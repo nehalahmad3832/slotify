@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import Appointment from "../models/Appointment.js";
 import AppointmentCounter from "../models/AppointmentCounter.js";
@@ -35,9 +34,7 @@ export const createAppointment = async (req, res) => {
       });
     }
 
-    const selectedDate = new Date(
-      `${appointmentDate}T00:00:00.000Z`
-    );
+    const selectedDate = new Date(`${appointmentDate}T00:00:00.000Z`);
 
     if (selectedDate.toISOString().slice(0, 10) !== appointmentDate) {
       return res.status(400).json({
@@ -95,7 +92,7 @@ export const createAppointment = async (req, res) => {
         new: true,
         upsert: true,
         setDefaultsOnInsert: true,
-      }
+      },
     );
 
     counterId = counter._id;
@@ -132,7 +129,7 @@ export const createAppointment = async (req, res) => {
           },
           {
             $inc: { lastTokenNumber: -1 },
-          }
+          },
         );
       } catch (rollbackError) {
         console.error("Token rollback failed:", rollbackError);
@@ -149,6 +146,79 @@ export const createAppointment = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to book appointment",
+    });
+  }
+};
+
+export const confirmAppointment = async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment ID",
+      });
+    }
+
+    const appointment = await Appointment.findById(appointmentId);
+
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: "Appointment not found",
+      });
+    }
+
+    // Only admin or the assigned doctor can confirm
+    if (req.user.role === "doctor") {
+      const doctor = await Doctor.findOne({ user: req.user._id });
+
+      if (!doctor || !appointment.doctor.equals(doctor._id)) {
+        return res.status(403).json({
+          success: false,
+          message: "You can only confirm your own appointments",
+        });
+      }
+    }
+
+    if (appointment.status !== "pending") {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot confirm an appointment with status: ${appointment.status}`,
+      });
+    }
+
+    // Update only if the appointment is still pending
+    const confirmedAppointment = await Appointment.findOneAndUpdate(
+      {
+        _id: appointmentId,
+        status: "pending",
+      },
+      {
+        $set: { status: "confirmed" },
+      },
+      { new: true },
+    );
+
+    if (!confirmedAppointment) {
+      return res.status(409).json({
+        success: false,
+        message: "Appointment status has already changed",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointment confirmed successfully",
+      appointment: confirmedAppointment,
+    });
+  } catch (error) {
+    console.error("Confirm Appointment Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to confirm appointment",
     });
   }
 };

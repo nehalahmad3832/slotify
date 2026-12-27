@@ -32,10 +32,9 @@ const appointmentSchema = new mongoose.Schema(
       default: "",
     },
 
-    // Assigned when appointment is confirmed
     tokenNumber: {
       type: Number,
-      default: null,
+      required: true,
       min: 1,
     },
 
@@ -46,6 +45,12 @@ const appointmentSchema = new mongoose.Schema(
     },
   },
   { timestamps: true }
+);
+
+// Prevent duplicate token numbers for the same doctor and date
+appointmentSchema.index(
+  { doctor: 1, appointmentDate: 1, tokenNumber: 1 },
+  { unique: true }
 );
 
 const Appointment = mongoose.model("Appointment", appointmentSchema);

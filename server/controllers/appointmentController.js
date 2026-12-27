@@ -1,13 +1,18 @@
+
 import mongoose from "mongoose";
 import Appointment from "../models/Appointment.js";
+import AppointmentCounter from "../models/AppointmentCounter.js";
 import Doctor from "../models/Doctor.js";
 
 export const createAppointment = async (req, res) => {
+  let counterId = null;
+  let tokenNumber = null;
+
   try {
     const { doctorId, appointmentDate, timeSlot, reason } = req.body;
 
     // 1. Validate required fields
-    if (!doctorId || !appointmentDate || !timeSlot) {
+    if (!doctorId || !appointmentDate || !timeSlot?.trim()) {
       return res.status(400).json({
         success: false,
         message: "Doctor, appointment date and time slot are required",
@@ -34,9 +39,7 @@ export const createAppointment = async (req, res) => {
       `${appointmentDate}T00:00:00.000Z`
     );
 
-    if (
-      selectedDate.toISOString().slice(0, 10) !== appointmentDate
-    ) {
+    if (selectedDate.toISOString().slice(0, 10) !== appointmentDate) {
       return res.status(400).json({
         success: false,
         message: "Invalid appointment date",
@@ -64,7 +67,7 @@ export const createAppointment = async (req, res) => {
       });
     }
 
-    // 6. Check whether the selected slot is already booked
+    // 6. Check existing appointment for selected slot
     const existingAppointment = await Appointment.findOne({
       doctor: doctorId,
       appointmentDate: selectedDate,
@@ -79,25 +82,69 @@ export const createAppointment = async (req, res) => {
       });
     }
 
-    // 7. Create appointment
+    // 7. Atomically create or increment daily token counter
+    const counter = await AppointmentCounter.findOneAndUpdate(
+      {
+        doctor: doctorId,
+        appointmentDate: selectedDate,
+      },
+      {
+        $inc: { lastTokenNumber: 1 },
+      },
+      {
+        new: true,
+        upsert: true,
+        setDefaultsOnInsert: true,
+      }
+    );
+
+    counterId = counter._id;
+    tokenNumber = counter.lastTokenNumber;
+
+    // 8. Create appointment with immediate token assignment
     const appointment = await Appointment.create({
       patient: req.user._id,
       doctor: doctorId,
       appointmentDate: selectedDate,
       timeSlot: timeSlot.trim(),
       reason: reason?.trim() || "",
+      tokenNumber,
       status: "pending",
     });
 
-    // 8. Send response
+    // 9. Send response
     return res.status(201).json({
       success: true,
       message: "Appointment booked successfully. Waiting for confirmation.",
       appointment,
     });
-
   } catch (error) {
     console.error("Create Appointment Error:", error);
+
+    // Roll back the counter only if appointment creation failed
+    // and this request had already incremented it.
+    if (counterId && tokenNumber !== null) {
+      try {
+        await AppointmentCounter.updateOne(
+          {
+            _id: counterId,
+            lastTokenNumber: tokenNumber,
+          },
+          {
+            $inc: { lastTokenNumber: -1 },
+          }
+        );
+      } catch (rollbackError) {
+        console.error("Token rollback failed:", rollbackError);
+      }
+    }
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Booking conflict. Please try again.",
+      });
+    }
 
     return res.status(500).json({
       success: false,

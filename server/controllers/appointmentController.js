@@ -227,12 +227,7 @@ export const getMyAppointments = async (req, res) => {
   try {
     const { status } = req.query;
 
-    const allowedStatuses = [
-      "pending",
-      "confirmed",
-      "cancelled",
-      "completed",
-    ];
+    const allowedStatuses = ["pending", "confirmed", "cancelled", "completed"];
 
     // Validate status filter
     if (status && !allowedStatuses.includes(status)) {
@@ -323,7 +318,7 @@ export const cancelAppointment = async (req, res) => {
       {
         $set: { status: "cancelled" },
       },
-      { new: true }
+      { new: true },
     );
 
     if (!cancelledAppointment) {
@@ -344,6 +339,52 @@ export const cancelAppointment = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to cancel appointment",
+    });
+  }
+};
+
+export const getDoctorTodayAppointments = async (req, res) => {
+  try {
+    const doctor = await Doctor.findOne({
+      user: user.user_id,
+    });
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor profile not found",
+      });
+    }
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const startOfDay = new Date(`${today}T00:00:00+05:30`);
+    const endOfDay = new Date(startOfDay);
+    endOfDay.setTime(endOfDay.getTime() + 24 * 60 * 60 * 1000);
+    const appointments = await Appointment.find({
+      doctor: doctor._id,
+      appointmentDate: {
+        $gte: startOfDay,
+        $lt: endOfDay,
+      },
+      status: { $in: ["pending", "confirmed"] },
+    })
+      .populate("patient", "name email")
+      .sort({ tokenNumber: 1 });
+    return res.status(200).json({
+      success: true,
+      date: today,
+      count: appointments.length,
+      appointments,
+    });
+  } catch (error) {
+    console.error("Get Doctor Today Appointments Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch today's appointments",
     });
   }
 };

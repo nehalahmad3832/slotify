@@ -1,0 +1,23 @@
+import express from "express";
+import authMiddleware from "../middleware/authMiddleware.js";
+import roleMiddleware from "../middleware/roleMiddleware.js";
+import { getAdminDashboardStats,getAllDoctorsAdmin } from "../controllers/adminController.js";
+
+const router = express.Router();
+
+// Admin dashboard statistics
+router.get(
+  "/dashboard-stats",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getAdminDashboardStats
+);
+// Admin views all doctors
+router.get(
+  "/doctors",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getAllDoctorsAdmin
+);
+
+export default router;

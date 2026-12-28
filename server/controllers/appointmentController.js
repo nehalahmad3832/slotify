@@ -456,3 +456,81 @@ const appointments = await Appointment.find(filter)
     });
   }
 };
+
+// @desc    Mark appointment as completed
+// @route   PATCH /api/appointments/:appointmentId/complete
+// @access  Doctor
+export const completeAppointment = async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+    // Find logged-in doctor's profile
+    const doctor = await Doctor.findOne({
+      user: req.user._id,
+    });
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor profile not found",
+      });
+    }
+
+    // Find appointment belonging to this doctor
+    const appointment = await Appointment.findOne({
+      _id: appointmentId,
+      doctor: doctor._id,
+    });
+
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: "Appointment not found",
+      });
+    }
+
+    // Only confirmed appointments can be completed
+    if (appointment.status !== "confirmed") {
+      return res.status(400).json({
+        success: false,
+        message: "Only confirmed appointments can be completed",
+      });
+    }
+
+    // Update appointment status atomically
+    const updatedAppointment = await Appointment.findOneAndUpdate(
+      {
+        _id: appointmentId,
+        doctor: doctor._id,
+        status: "confirmed",
+      },
+      {
+        $set: {
+          status: "completed",
+        },
+      },
+      {
+        new: true,
+      }
+    );
+
+    if (!updatedAppointment) {
+      return res.status(409).json({
+        success: false,
+        message: "Appointment status changed. Please try again.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointment marked as completed",
+      appointment: updatedAppointment,
+    });
+  } catch (error) {
+    console.error("Complete Appointment Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to complete appointment",
+    });
+  }
+};

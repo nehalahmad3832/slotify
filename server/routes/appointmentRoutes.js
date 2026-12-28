@@ -7,7 +7,8 @@ import {
   getMyAppointments,
   cancelAppointment,
   getDoctorTodayAppointments,
-  getDoctorAllAppointments
+  getDoctorAllAppointments,
+  completeAppointment
 } from "../controllers/appointmentController.js";
 
 const router = express.Router();
@@ -47,5 +48,12 @@ router.get(
   authMiddleware,
   roleMiddleware("doctor"),
   getDoctorAllAppointments
+);
+// Doctor marks appointment as completed
+router.patch(
+  "/:appointmentId/complete",
+  authMiddleware,
+  roleMiddleware("doctor"),
+  completeAppointment
 );
 export default router;

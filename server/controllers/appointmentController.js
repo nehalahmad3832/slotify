@@ -277,3 +277,73 @@ export const getMyAppointments = async (req, res) => {
     });
   }
 };
+export const cancelAppointment = async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+
+    // Validate appointment ID
+    if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment ID",
+      });
+    }
+
+    // Find appointment belonging to logged-in patient
+    const appointment = await Appointment.findOne({
+      _id: appointmentId,
+      patient: req.user._id,
+    });
+
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: "Appointment not found",
+      });
+    }
+
+    // Check appointment status
+    if (
+      appointment.status !== "pending" &&
+      appointment.status !== "confirmed"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "This appointment cannot be cancelled",
+      });
+    }
+
+    // Update only if status is still pending or confirmed
+    const cancelledAppointment = await Appointment.findOneAndUpdate(
+      {
+        _id: appointmentId,
+        patient: req.user._id,
+        status: { $in: ["pending", "confirmed"] },
+      },
+      {
+        $set: { status: "cancelled" },
+      },
+      { new: true }
+    );
+
+    if (!cancelledAppointment) {
+      return res.status(409).json({
+        success: false,
+        message: "Appointment status has already changed",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointment cancelled successfully",
+      appointment: cancelledAppointment,
+    });
+  } catch (error) {
+    console.error("Cancel Appointment Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to cancel appointment",
+    });
+  }
+};

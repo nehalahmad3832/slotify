@@ -534,3 +534,100 @@ export const completeAppointment = async (req, res) => {
     });
   }
 };
+// @desc    Admin views all clinic appointments
+// @route   GET /api/appointments/admin/all
+// @access  Admin
+export const getAllAppointmentsAdmin = async (req, res) => {
+  try {
+    const { status, doctorId, date } = req.query;
+
+    // Allowed appointment statuses
+    const allowedStatuses = [
+      "pending",
+      "confirmed",
+      "cancelled",
+      "completed",
+    ];
+
+    // Validate status
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment status",
+      });
+    }
+
+    // Build filter
+    const filter = {};
+
+    if (status) {
+      filter.status = status;
+    }
+
+    // Filter by doctor
+    if (doctorId) {
+      const doctor = await Doctor.findById(doctorId);
+
+      if (!doctor) {
+        return res.status(404).json({
+          success: false,
+          message: "Doctor not found",
+        });
+      }
+
+      filter.doctor = doctor._id;
+    }
+
+    // Filter by appointment date
+    if (date) {
+      const isValidDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+
+      const startOfDay = new Date(`${date}T00:00:00.000Z`);
+
+      if (!isValidDate || Number.isNaN(startOfDay.getTime()) ||
+          startOfDay.toISOString().slice(0, 10) !== date) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid date. Use YYYY-MM-DD format",
+        });
+      }
+
+      const endOfDay = new Date(startOfDay);
+      endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+
+      filter.appointmentDate = {
+        $gte: startOfDay,
+        $lt: endOfDay,
+      };
+    }
+
+    // Fetch appointments
+    const appointments = await Appointment.find(filter)
+      .populate("patient", "name email")
+      .populate({
+        path: "doctor",
+        select: "specialization qualification consultationFee",
+        populate: {
+          path: "user",
+          select: "name email",
+        },
+      })
+      .sort({
+        appointmentDate: -1,
+        createdAt: -1,
+      });
+
+    return res.status(200).json({
+      success: true,
+      count: appointments.length,
+      appointments,
+    });
+  } catch (error) {
+    console.error("Get All Admin Appointments Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch appointments",
+    });
+  }
+};

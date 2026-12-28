@@ -8,7 +8,8 @@ import {
   cancelAppointment,
   getDoctorTodayAppointments,
   getDoctorAllAppointments,
-  completeAppointment
+  completeAppointment,
+  getAllAppointmentsAdmin
 } from "../controllers/appointmentController.js";
 
 const router = express.Router();
@@ -55,5 +56,12 @@ router.patch(
   authMiddleware,
   roleMiddleware("doctor"),
   completeAppointment
+);
+// Admin views all clinic appointments
+router.get(
+  "/admin/all",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getAllAppointmentsAdmin
 );
 export default router;

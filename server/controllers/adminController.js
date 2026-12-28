@@ -98,3 +98,115 @@ export const getAllDoctorsAdmin = async (req, res) => {
     });
   }
 };
+// @desc    Admin updates doctor details
+// @route   PATCH /api/admin/doctors/:doctorId
+// @access  Admin
+export const updateDoctorAdmin = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+
+    const {
+      name,
+      email,
+      specialization,
+      qualification,
+      experience,
+      consultationFee,
+      description,
+      profileImage,
+      isAvailable,
+    } = req.body;
+
+    // Find doctor profile
+    const doctor = await Doctor.findById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+
+    // Find linked user account
+    const user = await User.findById(doctor.user);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor user account not found",
+      });
+    }
+
+    // Update user details
+    if (name !== undefined) {
+      user.name = name;
+    }
+
+    if (email !== undefined) {
+      const existingUser = await User.findOne({
+        email: email.toLowerCase(),
+        _id: { $ne: user._id },
+      });
+
+      if (existingUser) {
+        return res.status(409).json({
+          success: false,
+          message: "Email already in use",
+        });
+      }
+
+      user.email = email.toLowerCase();
+    }
+
+    // Update doctor professional details
+    if (specialization !== undefined) {
+      doctor.specialization = specialization;
+    }
+
+    if (qualification !== undefined) {
+      doctor.qualification = qualification;
+    }
+
+    if (experience !== undefined) {
+      doctor.experience = experience;
+    }
+
+    if (consultationFee !== undefined) {
+      doctor.consultationFee = consultationFee;
+    }
+
+    if (description !== undefined) {
+      doctor.description = description;
+    }
+
+    if (profileImage !== undefined) {
+      doctor.profileImage = profileImage;
+    }
+
+    if (isAvailable !== undefined) {
+      doctor.isAvailable = isAvailable;
+    }
+
+    await user.save();
+    await doctor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor details updated successfully",
+      doctor,
+      user: {
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isActive: user.isActive,
+      },
+    });
+  } catch (error) {
+    console.error("Update Doctor Admin Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update doctor details",
+    });
+  }
+};

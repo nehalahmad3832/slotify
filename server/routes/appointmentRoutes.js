@@ -6,7 +6,8 @@ import {
   confirmAppointment,
   getMyAppointments,
   cancelAppointment,
-  getDoctorTodayAppointments
+  getDoctorTodayAppointments,
+  getDoctorAllAppointments
 } from "../controllers/appointmentController.js";
 
 const router = express.Router();
@@ -36,8 +37,15 @@ router.patch(
 // Doctor views today's appointments
 router.get(
   "/doctor/today",
-  authMiddleware,
+  authMiddleware, 
   roleMiddleware("doctor"),
   getDoctorTodayAppointments
+);
+// Doctor views all appointments
+router.get(
+  "/doctor/all",
+  authMiddleware,
+  roleMiddleware("doctor"),
+  getDoctorAllAppointments
 );
 export default router;

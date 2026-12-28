@@ -407,15 +407,41 @@ export const getDoctorAllAppointments = async (req, res) => {
     }
 
     // Get all appointments of this doctor
-    const appointments = await Appointment.find({
-      doctor: doctor._id,
-    })
-      .populate("patient", "name email")
-      .sort({
-        appointmentDate: -1,
-        tokenNumber: 1,
-      });
+    // Allowed appointment statuses
+const allowedStatuses = [
+  "pending",
+  "confirmed",
+  "cancelled",
+  "completed",
+];
 
+// Get status from query parameters
+const { status } = req.query;
+
+// Validate status if provided
+if (status && !allowedStatuses.includes(status)) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid appointment status",
+  });
+}
+
+// Build filter
+const filter = {
+  doctor: doctor._id,
+};
+
+if (status) {
+  filter.status = status;
+}
+
+// Fetch appointments
+const appointments = await Appointment.find(filter)
+  .populate("patient", "name email")
+  .sort({
+    appointmentDate: -1,
+    tokenNumber: 1,
+  });
     return res.status(200).json({
       success: true,
       count: appointments.length,

@@ -1,7 +1,7 @@
 import express from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import roleMiddleware from "../middleware/roleMiddleware.js";
-import { getAdminDashboardStats,getAllDoctorsAdmin,updateDoctorAdmin } from "../controllers/adminController.js";
+import { getAdminDashboardStats,getAllDoctorsAdmin,updateDoctorAdmin,deactivateDoctorAdmin } from "../controllers/adminController.js";
 
 const router = express.Router();
 
@@ -25,5 +25,12 @@ router.patch(
   authMiddleware,
   roleMiddleware("admin"),
   updateDoctorAdmin
+);
+// Deactivate doctor
+router.patch(
+  "/doctors/:doctorId/deactivate",
+  authMiddleware,
+  roleMiddleware("admin"),
+  deactivateDoctorAdmin
 );
 export default router;

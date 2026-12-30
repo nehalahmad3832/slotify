@@ -210,3 +210,58 @@ export const updateDoctorAdmin = async (req, res) => {
     });
   }
 };
+// @desc    Admin deactivates a doctor
+// @route   PATCH /api/admin/doctors/:doctorId/deactivate
+// @access  Admin
+export const deactivateDoctorAdmin = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+
+    // Find doctor profile
+    const doctor = await Doctor.findById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+
+    // Find linked user account
+    const user = await User.findById(doctor.user);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor user account not found",
+      });
+    }
+
+    // Check if already deactivated
+    if (!user.isActive) {
+      return res.status(400).json({
+        success: false,
+        message: "Doctor is already deactivated",
+      });
+    }
+
+    // Deactivate doctor
+    user.isActive = false;
+    doctor.isAvailable = false;
+
+    await user.save();
+    await doctor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor deactivated successfully",
+    });
+  } catch (error) {
+    console.error("Deactivate Doctor Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to deactivate doctor",
+    });
+  }
+};

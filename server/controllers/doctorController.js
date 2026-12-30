@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import Doctor from "../models/Doctor.js";
 
-const createDoctor = async (req, res) => {
+export const createDoctor = async (req, res) => {
   try {
     // 1. Get details from Admin's request
     const {
@@ -118,13 +118,14 @@ const createDoctor = async (req, res) => {
   }
 };
 
-const getAllDoctors = async (req, res) => {
+export const getAllDoctors = async (req, res) => {
   try {
     const { search, specialization } = req.query;
 
     // Build MongoDB filter
     const filter = {
       isAvailable: true,
+      isDeleted: false,
     };
 
     // Filter by specialization
@@ -143,6 +144,7 @@ const getAllDoctors = async (req, res) => {
           $options: "i",
         },
         role: "doctor",
+        isActive: true,
       }).select("_id");
 
       const userIds = users.map((user) => user._id);
@@ -152,8 +154,7 @@ const getAllDoctors = async (req, res) => {
       };
     }
 
-    const doctors = await Doctor.find(filter)
-      .populate("user", "name email");
+    const doctors = await Doctor.find(filter).populate("user", "name email");
 
     return res.status(200).json({
       success: true,
@@ -169,22 +170,31 @@ const getAllDoctors = async (req, res) => {
     });
   }
 };
-const getDoctorById = async (req, res) => {
+export const getDoctorById = async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Validate doctor ID
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid doctor Id",
       });
     }
-    const doctor = await Doctor.findById(id).populate("user", "name email");
+
+    // Find doctor who is not deleted
+    const doctor = await Doctor.findOne({
+      _id: id,
+      isDeleted: { $ne: true },
+    }).populate("user", "name email");
+
     if (!doctor) {
       return res.status(404).json({
         success: false,
         message: "Doctor not found",
       });
     }
+
     return res.status(200).json({
       success: true,
       doctor,
@@ -198,5 +208,3 @@ const getDoctorById = async (req, res) => {
     });
   }
 };
-
-export { createDoctor ,getAllDoctors,getDoctorById };

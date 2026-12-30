@@ -47,10 +47,14 @@ const doctorSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 const Doctor = mongoose.model("Doctor", doctorSchema);

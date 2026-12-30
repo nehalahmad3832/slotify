@@ -119,7 +119,13 @@ export const updateDoctorAdmin = async (req, res) => {
 
     // Find doctor profile
     const doctor = await Doctor.findById(doctorId);
-
+    // Prevent updating deleted doctors
+    if (doctor.isDeleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot update a deleted doctor",
+      });
+    }
     if (!doctor) {
       return res.status(404).json({
         success: false,
@@ -274,7 +280,12 @@ export const reactivateDoctorAdmin = async (req, res) => {
 
     // Find doctor profile
     const doctor = await Doctor.findById(doctorId);
-
+    if (doctor.isDeleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Deleted doctor cannot be reactivated",
+      });
+    }
     if (!doctor) {
       return res.status(404).json({
         success: false,
@@ -340,7 +351,12 @@ export const updateDoctorAvailabilityAdmin = async (req, res) => {
 
     // Find doctor profile
     const doctor = await Doctor.findById(doctorId);
-
+    if (doctor.isDeleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot update availability of a deleted doctor",
+      });
+    }
     if (!doctor) {
       return res.status(404).json({
         success: false,
@@ -372,9 +388,7 @@ export const updateDoctorAvailabilityAdmin = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Doctor is now ${
-        isAvailable ? "available" : "unavailable"
-      }`,
+      message: `Doctor is now ${isAvailable ? "available" : "unavailable"}`,
       isAvailable: doctor.isAvailable,
     });
   } catch (error) {
@@ -383,6 +397,62 @@ export const updateDoctorAvailabilityAdmin = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update doctor availability",
+    });
+  }
+};
+// @desc    Admin deletes a doctor (soft delete)
+// @route   PATCH /api/admin/doctors/:doctorId/delete
+// @access  Admin
+export const deleteDoctorAdmin = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+
+    // Find doctor profile
+    const doctor = await Doctor.findById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+
+    // Check if already deleted
+    if (doctor.isDeleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Doctor is already deleted",
+      });
+    }
+
+    // Find linked user account
+    const user = await User.findById(doctor.user);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor user account not found",
+      });
+    }
+
+    // Soft delete doctor
+    doctor.isDeleted = true;
+    doctor.isAvailable = false;
+    user.isActive = false;
+
+    await user.save();
+    await doctor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor deleted successfully",
+    });
+  } catch (error) {
+    console.error("Delete Doctor Admin Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete doctor",
     });
   }
 };

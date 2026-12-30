@@ -7,7 +7,8 @@ import {
   updateDoctorAdmin,
   deactivateDoctorAdmin,
   reactivateDoctorAdmin,
-  updateDoctorAvailabilityAdmin
+  updateDoctorAvailabilityAdmin,
+  deleteDoctorAdmin
 } from "../controllers/adminController.js";
 
 const router = express.Router();
@@ -53,5 +54,12 @@ router.patch(
   authMiddleware,
   roleMiddleware("admin"),
   updateDoctorAvailabilityAdmin
+);
+// Delete doctor (soft delete)
+router.patch(
+  "/doctors/:doctorId/delete",
+  authMiddleware,
+  roleMiddleware("admin"),
+  deleteDoctorAdmin
 );
 export default router;

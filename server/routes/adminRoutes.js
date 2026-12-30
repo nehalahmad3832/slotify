@@ -1,7 +1,13 @@
 import express from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import roleMiddleware from "../middleware/roleMiddleware.js";
-import { getAdminDashboardStats,getAllDoctorsAdmin,updateDoctorAdmin,deactivateDoctorAdmin } from "../controllers/adminController.js";
+import {
+  getAdminDashboardStats,
+  getAllDoctorsAdmin,
+  updateDoctorAdmin,
+  deactivateDoctorAdmin,
+  reactivateDoctorAdmin
+} from "../controllers/adminController.js";
 
 const router = express.Router();
 
@@ -10,27 +16,34 @@ router.get(
   "/dashboard-stats",
   authMiddleware,
   roleMiddleware("admin"),
-  getAdminDashboardStats
+  getAdminDashboardStats,
 );
 // Admin views all doctors
 router.get(
   "/doctors",
   authMiddleware,
   roleMiddleware("admin"),
-  getAllDoctorsAdmin
+  getAllDoctorsAdmin,
 );
 // Update doctor details
 router.patch(
   "/doctors/:doctorId",
   authMiddleware,
   roleMiddleware("admin"),
-  updateDoctorAdmin
+  updateDoctorAdmin,
 );
 // Deactivate doctor
 router.patch(
   "/doctors/:doctorId/deactivate",
   authMiddleware,
   roleMiddleware("admin"),
-  deactivateDoctorAdmin
+  deactivateDoctorAdmin,
+);
+// Reactivate doctor
+router.patch(
+  "/doctors/:doctorId/reactivate",
+  authMiddleware,
+  roleMiddleware("admin"),
+  reactivateDoctorAdmin
 );
 export default router;

@@ -6,7 +6,8 @@ import {
   getAllDoctorsAdmin,
   updateDoctorAdmin,
   deactivateDoctorAdmin,
-  reactivateDoctorAdmin
+  reactivateDoctorAdmin,
+  updateDoctorAvailabilityAdmin
 } from "../controllers/adminController.js";
 
 const router = express.Router();
@@ -45,5 +46,12 @@ router.patch(
   authMiddleware,
   roleMiddleware("admin"),
   reactivateDoctorAdmin
+);
+// Update doctor availability
+router.patch(
+  "/doctors/:doctorId/availability",
+  authMiddleware,
+  roleMiddleware("admin"),
+  updateDoctorAvailabilityAdmin
 );
 export default router;

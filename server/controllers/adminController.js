@@ -322,3 +322,67 @@ export const reactivateDoctorAdmin = async (req, res) => {
     });
   }
 };
+// @desc    Admin updates doctor availability
+// @route   PATCH /api/admin/doctors/:doctorId/availability
+// @access  Admin
+export const updateDoctorAvailabilityAdmin = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+    const { isAvailable } = req.body;
+
+    // Validate availability value
+    if (typeof isAvailable !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "isAvailable must be true or false",
+      });
+    }
+
+    // Find doctor profile
+    const doctor = await Doctor.findById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+
+    // Find linked user account
+    const user = await User.findById(doctor.user);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor user account not found",
+      });
+    }
+
+    // Prevent availability for deactivated doctors
+    if (!user.isActive && isAvailable) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot make a deactivated doctor available",
+      });
+    }
+
+    doctor.isAvailable = isAvailable;
+
+    await doctor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Doctor is now ${
+        isAvailable ? "available" : "unavailable"
+      }`,
+      isAvailable: doctor.isAvailable,
+    });
+  } catch (error) {
+    console.error("Update Doctor Availability Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update doctor availability",
+    });
+  }
+};

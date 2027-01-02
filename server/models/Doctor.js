@@ -1,4 +1,6 @@
+
 import mongoose from "mongoose";
+
 const doctorSchema = new mongoose.Schema(
   {
     user: {
@@ -47,9 +49,43 @@ const doctorSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
     isDeleted: {
       type: Boolean,
       default: false,
+    },
+
+    // Doctor's weekly working schedule
+    schedule: {
+      workingDays: {
+        type: [String],
+        enum: [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday",
+          "Sunday",
+        ],
+        default: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      },
+
+      startTime: {
+        type: String,
+        default: "09:00",
+      },
+
+      endTime: {
+        type: String,
+        default: "17:00",
+      },
+
+      appointmentDuration: {
+        type: Number,
+        enum: [15, 30, 60],
+        default: 30,
+      },
     },
   },
   {

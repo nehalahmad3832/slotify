@@ -351,19 +351,19 @@ export const updateDoctorAvailabilityAdmin = async (req, res) => {
 
     // Find doctor profile
     const doctor = await Doctor.findById(doctorId);
-    if (doctor.isDeleted) {
-      return res.status(400).json({
-        success: false,
-        message: "Cannot update availability of a deleted doctor",
-      });
-    }
     if (!doctor) {
       return res.status(404).json({
         success: false,
         message: "Doctor not found",
       });
     }
-
+    if (doctor.isDeleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot update availability of a deleted doctor",
+      });
+    }
+    
     // Find linked user account
     const user = await User.findById(doctor.user);
 
@@ -576,12 +576,7 @@ export const getPatientAppointmentsAdmin = async (req, res) => {
     }
 
     // Validate appointment status
-    const allowedStatuses = [
-      "pending",
-      "confirmed",
-      "cancelled",
-      "completed",
-    ];
+    const allowedStatuses = ["pending", "confirmed", "cancelled", "completed"];
 
     if (status && !allowedStatuses.includes(status)) {
       return res.status(400).json({
@@ -623,6 +618,109 @@ export const getPatientAppointmentsAdmin = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch patient appointments",
+    });
+  }
+};
+
+export const updateDoctorScheduleAdmin = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+
+    const { workingDays, startTime, endTime, appointmentDuration } = req.body;
+
+    // Find doctor
+    const doctor = await Doctor.findById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+
+    if (doctor.isDeleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot update schedule of a deleted doctor",
+      });
+    }
+
+    // Validate working days
+    const validDays = [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday",
+    ];
+
+    if (
+      !Array.isArray(workingDays) ||
+      workingDays.length === 0 ||
+      workingDays.some((day) => !validDays.includes(day)) ||
+      new Set(workingDays).size !== workingDays.length
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid, unique working days",
+      });
+    }
+
+    // Validate time format (HH:mm)
+    const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+    if (!timeRegex.test(startTime) || !timeRegex.test(endTime)) {
+      return res.status(400).json({
+        success: false,
+        message: "Time must be in HH:mm format",
+      });
+    }
+
+    // Convert time into minutes
+    const [startHour, startMinute] = startTime.split(":").map(Number);
+    const [endHour, endMinute] = endTime.split(":").map(Number);
+
+    const startMinutes = startHour * 60 + startMinute;
+    const endMinutes = endHour * 60 + endMinute;
+
+    if (endMinutes <= startMinutes) {
+      return res.status(400).json({
+        success: false,
+        message: "End time must be later than start time",
+      });
+    }
+
+    // Validate appointment duration
+    if (![15, 30, 60].includes(appointmentDuration)) {
+      return res.status(400).json({
+        success: false,
+        message: "Appointment duration must be 15, 30, or 60 minutes",
+      });
+    }
+
+    // Update schedule
+    doctor.schedule = {
+      workingDays,
+      startTime,
+      endTime,
+      appointmentDuration,
+    };
+
+    await doctor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor schedule updated successfully",
+      schedule: doctor.schedule,
+    });
+  } catch (error) {
+    console.error("Update Doctor Schedule Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update doctor schedule",
     });
   }
 };

@@ -698,3 +698,87 @@ export const getAllAppointmentsAdmin = async (req, res) => {
     });
   }
 };
+export const getDoctorDashboardStats = async (req, res) => {
+  try {
+    // 1. Find logged-in doctor's profile
+    const doctor = await Doctor.findOne({
+      user: req.user._id,
+    });
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor profile not found",
+      });
+    }
+
+    // 2. Get today's date in India
+    const today = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Asia/Kolkata",
+    });
+
+    const startOfDay = new Date(`${today}T00:00:00.000Z`);
+    const endOfDay = new Date(`${today}T23:59:59.999Z`);
+
+    // 3. Count appointments
+    const [
+      totalAppointments,
+      todayAppointments,
+      pendingAppointments,
+      confirmedAppointments,
+      completedAppointments,
+      cancelledAppointments,
+    ] = await Promise.all([
+      Appointment.countDocuments({ doctor: doctor._id }),
+
+      Appointment.countDocuments({
+        doctor: doctor._id,
+        appointmentDate: {
+          $gte: startOfDay,
+          $lte: endOfDay,
+        },
+      }),
+
+      Appointment.countDocuments({
+        doctor: doctor._id,
+        status: "pending",
+      }),
+
+      Appointment.countDocuments({
+        doctor: doctor._id,
+        status: "confirmed",
+      }),
+
+      Appointment.countDocuments({
+        doctor: doctor._id,
+        status: "completed",
+      }),
+
+      Appointment.countDocuments({
+        doctor: doctor._id,
+        status: "cancelled",
+      }),
+    ]);
+
+    // 4. Send response
+    return res.status(200).json({
+      success: true,
+      stats: {
+        totalAppointments,
+        todayAppointments,
+        pendingAppointments,
+        confirmedAppointments,
+        completedAppointments,
+        cancelledAppointments,
+      },
+    });
+
+  } catch (error) {
+    console.error("Doctor dashboard stats error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};

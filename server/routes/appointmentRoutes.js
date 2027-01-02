@@ -9,7 +9,8 @@ import {
   getDoctorTodayAppointments,
   getDoctorAllAppointments,
   completeAppointment,
-  getAllAppointmentsAdmin
+  getAllAppointmentsAdmin,
+  getDoctorDashboardStats
 } from "../controllers/appointmentController.js";
 
 const router = express.Router();
@@ -63,5 +64,11 @@ router.get(
   authMiddleware,
   roleMiddleware("admin"),
   getAllAppointmentsAdmin
+);
+router.get(
+  "/doctor/dashboard-stats",
+  authMiddleware,
+  roleMiddleware("doctor"),
+  getDoctorDashboardStats
 );
 export default router;

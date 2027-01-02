@@ -1,7 +1,7 @@
 import User from "../models/User.js";
 import Doctor from "../models/Doctor.js";
 import Appointment from "../models/Appointment.js";
-
+import mongoose from "mongoose";
 // @desc    Get admin dashboard statistics
 // @route   GET /api/admin/dashboard-stats
 // @access  Admin
@@ -502,6 +502,47 @@ export const getAllPatientsAdmin = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch patients",
+    });
+  }
+};
+// @desc    Admin gets a single patient's details
+// @route   GET /api/admin/patients/:patientId
+// @access  Admin
+export const getPatientDetailsAdmin = async (req, res) => {
+  try {
+    const { patientId } = req.params;
+
+    // Validate patient ID
+    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid patient ID",
+      });
+    }
+
+    // Find patient
+    const patient = await User.findOne({
+      _id: patientId,
+      role: "patient",
+    }).select("-password");
+
+    if (!patient) {
+      return res.status(404).json({
+        success: false,
+        message: "Patient not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      patient,
+    });
+  } catch (error) {
+    console.error("Get Patient Details Admin Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch patient details",
     });
   }
 };

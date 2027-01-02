@@ -9,7 +9,8 @@ import {
   reactivateDoctorAdmin,
   updateDoctorAvailabilityAdmin,
   deleteDoctorAdmin,
-  getAllPatientsAdmin
+  getAllPatientsAdmin,
+  getPatientDetailsAdmin
 } from "../controllers/adminController.js";
 
 const router = express.Router();
@@ -69,5 +70,12 @@ router.get(
   authMiddleware,
   roleMiddleware("admin"),
   getAllPatientsAdmin
+);
+// Get individual patient details
+router.get(
+  "/patients/:patientId",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getPatientDetailsAdmin
 );
 export default router;

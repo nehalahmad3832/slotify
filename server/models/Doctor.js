@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const doctorSchema = new mongoose.Schema(
@@ -68,7 +67,18 @@ const doctorSchema = new mongoose.Schema(
           "Saturday",
           "Sunday",
         ],
-        default: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+        default: [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday",
+        ],
+      },
+      unavailableDates: {
+        type: [Date],
+        default: [],
       },
 
       startTime: {

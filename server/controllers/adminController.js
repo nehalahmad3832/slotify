@@ -363,7 +363,7 @@ export const updateDoctorAvailabilityAdmin = async (req, res) => {
         message: "Cannot update availability of a deleted doctor",
       });
     }
-    
+
     // Find linked user account
     const user = await User.findById(doctor.user);
 
@@ -721,6 +721,86 @@ export const updateDoctorScheduleAdmin = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update doctor schedule",
+    });
+  }
+};
+export const blockDoctorDate = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+    const { date, reason } = req.body;
+
+    // 1. Validate date
+    if (!date) {
+      return res.status(400).json({
+        success: false,
+        message: "Date is required",
+      });
+    }
+
+    // 2. Validate date format
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date format. Use YYYY-MM-DD",
+      });
+    }
+
+    const selectedDate = new Date(`${date}T00:00:00.000Z`);
+
+    if (selectedDate.toISOString().slice(0, 10) !== date) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid calendar date",
+      });
+    }
+
+    // 3. Find doctor
+    const doctor = await Doctor.findById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+
+    if (doctor.isDeleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot block dates for a deleted doctor",
+      });
+    }
+
+    // 4. Check whether date is already blocked
+    const alreadyBlocked = doctor.unavailableDates.some(
+      (blockedDate) =>
+        blockedDate.toISOString().slice(0, 10) === date
+    );
+
+    if (alreadyBlocked) {
+      return res.status(409).json({
+        success: false,
+        message: "This date is already blocked",
+      });
+    }
+
+    // 5. Add unavailable date
+    doctor.unavailableDates.push(selectedDate);
+
+    await doctor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor date blocked successfully",
+      unavailableDates: doctor.unavailableDates,
+    });
+
+  } catch (error) {
+    console.error("Block doctor date error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
     });
   }
 };

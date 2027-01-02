@@ -284,6 +284,20 @@ export const getAvailableSlots = async (req, res) => {
 
     const selectedDay = days[selectedDate.getUTCDay()];
 
+    // Check whether doctor has blocked this date
+    const isDateBlocked = doctor.unavailableDates.some(
+      (blockedDate) => blockedDate.toISOString().slice(0, 10) === date,
+    );
+
+    if (isDateBlocked) {
+      return res.status(200).json({
+        success: true,
+        message: "Doctor is unavailable on this date",
+        date,
+        availableSlots: [],
+      });
+    }
+
     if (!doctor.schedule.workingDays.includes(selectedDay)) {
       return res.status(200).json({
         success: true,
@@ -298,9 +312,7 @@ export const getAvailableSlots = async (req, res) => {
       .split(":")
       .map(Number);
 
-    const [endHour, endMinute] = doctor.schedule.endTime
-      .split(":")
-      .map(Number);
+    const [endHour, endMinute] = doctor.schedule.endTime.split(":").map(Number);
 
     const startMinutes = startHour * 60 + startMinute;
     const endMinutes = endHour * 60 + endMinute;
@@ -321,14 +333,13 @@ export const getAvailableSlots = async (req, res) => {
         const hours = Math.floor(minutes / 60);
         const mins = minutes % 60;
 
-        return `${String(hours).padStart(2, "0")}:${String(
-          mins,
-        ).padStart(2, "0")}`;
+        return `${String(hours).padStart(2, "0")}:${String(mins).padStart(
+          2,
+          "0",
+        )}`;
       };
 
-      allSlots.push(
-        `${formatTime(currentMinutes)} - ${formatTime(slotEnd)}`,
-      );
+      allSlots.push(`${formatTime(currentMinutes)} - ${formatTime(slotEnd)}`);
     }
 
     // 9. Find already booked slots
@@ -365,4 +376,3 @@ export const getAvailableSlots = async (req, res) => {
     });
   }
 };
-

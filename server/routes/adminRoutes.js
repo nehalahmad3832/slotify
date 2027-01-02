@@ -13,7 +13,8 @@ import {
   getPatientDetailsAdmin,
   getPatientAppointmentsAdmin,
   updateDoctorScheduleAdmin,
-  blockDoctorDate
+  blockDoctorDate,
+  unblockDoctorDate
 } from "../controllers/adminController.js";
 
 const router = express.Router();
@@ -99,5 +100,11 @@ router.patch(
   authMiddleware,
   roleMiddleware("admin"),
   blockDoctorDate
+);
+router.patch(
+  "/doctors/:doctorId/unblock-date",
+  authMiddleware,
+  roleMiddleware("admin"),
+  unblockDoctorDate
 );
 export default router;

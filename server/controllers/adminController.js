@@ -804,3 +804,72 @@ export const blockDoctorDate = async (req, res) => {
     });
   }
 };
+
+export const unblockDoctorDate = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+    const { date } = req.body;
+
+    // 1. Validate date
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid date in YYYY-MM-DD format",
+      });
+    }
+
+    const selectedDate = new Date(`${date}T00:00:00.000Z`);
+
+    if (selectedDate.toISOString().slice(0, 10) !== date) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid calendar date",
+      });
+    }
+
+    // 2. Find doctor
+    const doctor = await Doctor.findById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+
+    // 3. Check whether date is blocked
+    const dateExists = doctor.unavailableDates.some(
+      (blockedDate) =>
+        blockedDate.toISOString().slice(0, 10) === date
+    );
+
+    if (!dateExists) {
+      return res.status(404).json({
+        success: false,
+        message: "This date is not blocked",
+      });
+    }
+
+    // 4. Remove blocked date
+    doctor.unavailableDates = doctor.unavailableDates.filter(
+      (blockedDate) =>
+        blockedDate.toISOString().slice(0, 10) !== date
+    );
+
+    await doctor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor date unblocked successfully",
+      unavailableDates: doctor.unavailableDates,
+    });
+
+  } catch (error) {
+    console.error("Unblock doctor date error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};

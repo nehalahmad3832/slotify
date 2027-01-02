@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import Doctor from "../models/Doctor.js";
-
+import Appointment from "../models/Appointment.js";
 export const createDoctor = async (req, res) => {
   try {
     // 1. Get details from Admin's request
@@ -208,3 +208,161 @@ export const getDoctorById = async (req, res) => {
     });
   }
 };
+
+export const getAvailableSlots = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+    const { date } = req.query;
+
+    // 1. Validate required date
+    if (!date) {
+      return res.status(400).json({
+        success: false,
+        message: "Appointment date is required",
+      });
+    }
+
+    // 2. Validate doctor ID
+    if (!mongoose.Types.ObjectId.isValid(doctorId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid doctor ID",
+      });
+    }
+
+    // 3. Validate date format
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({
+        success: false,
+        message: "Date must be in YYYY-MM-DD format",
+      });
+    }
+
+    const selectedDate = new Date(`${date}T00:00:00.000Z`);
+
+    if (selectedDate.toISOString().slice(0, 10) !== date) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment date",
+      });
+    }
+
+    // 4. Prevent past dates
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+
+    if (selectedDate < today) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot check slots for a past date",
+      });
+    }
+
+    // 5. Find doctor and linked user
+    const doctor = await Doctor.findOne({
+      _id: doctorId,
+      isDeleted: { $ne: true },
+    }).populate("user", "isActive");
+
+    if (!doctor || !doctor.isAvailable || !doctor.user?.isActive) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found or unavailable",
+      });
+    }
+
+    // 6. Check doctor's working day
+    const days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ];
+
+    const selectedDay = days[selectedDate.getUTCDay()];
+
+    if (!doctor.schedule.workingDays.includes(selectedDay)) {
+      return res.status(200).json({
+        success: true,
+        date,
+        message: "Doctor is not available on this day",
+        availableSlots: [],
+      });
+    }
+
+    // 7. Convert clinic time into minutes
+    const [startHour, startMinute] = doctor.schedule.startTime
+      .split(":")
+      .map(Number);
+
+    const [endHour, endMinute] = doctor.schedule.endTime
+      .split(":")
+      .map(Number);
+
+    const startMinutes = startHour * 60 + startMinute;
+    const endMinutes = endHour * 60 + endMinute;
+
+    const duration = doctor.schedule.appointmentDuration;
+
+    // 8. Generate all possible slots
+    const allSlots = [];
+
+    for (
+      let currentMinutes = startMinutes;
+      currentMinutes + duration <= endMinutes;
+      currentMinutes += duration
+    ) {
+      const slotEnd = currentMinutes + duration;
+
+      const formatTime = (minutes) => {
+        const hours = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+
+        return `${String(hours).padStart(2, "0")}:${String(
+          mins,
+        ).padStart(2, "0")}`;
+      };
+
+      allSlots.push(
+        `${formatTime(currentMinutes)} - ${formatTime(slotEnd)}`,
+      );
+    }
+
+    // 9. Find already booked slots
+    const bookedAppointments = await Appointment.find({
+      doctor: doctorId,
+      appointmentDate: selectedDate,
+      status: { $in: ["pending", "confirmed"] },
+    }).select("timeSlot");
+
+    const bookedSlots = bookedAppointments.map(
+      (appointment) => appointment.timeSlot,
+    );
+
+    // 10. Remove booked slots
+    const availableSlots = allSlots.filter(
+      (slot) => !bookedSlots.includes(slot),
+    );
+
+    // 11. Send response
+    return res.status(200).json({
+      success: true,
+      date,
+      doctorId,
+      totalSlots: allSlots.length,
+      bookedSlots: bookedSlots.length,
+      availableSlots,
+    });
+  } catch (error) {
+    console.error("Get Available Slots Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch available slots",
+    });
+  }
+};
+

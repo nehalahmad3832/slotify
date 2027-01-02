@@ -64,6 +64,73 @@ export const createAppointment = async (req, res) => {
       });
     }
 
+
+    // 5A. Check doctor's working day
+    const days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ];
+
+    const selectedDay = days[selectedDate.getUTCDay()];
+
+    if (!doctor.schedule.workingDays.includes(selectedDay)) {
+      return res.status(400).json({
+        success: false,
+        message: "Doctor is not available on this day",
+      });
+    }
+
+    // 5B. Generate valid slots from doctor's schedule
+    const [startHour, startMinute] = doctor.schedule.startTime
+      .split(":")
+      .map(Number);
+
+    const [endHour, endMinute] = doctor.schedule.endTime
+      .split(":")
+      .map(Number);
+
+    const startMinutes = startHour * 60 + startMinute;
+    const endMinutes = endHour * 60 + endMinute;
+
+    const duration = doctor.schedule.appointmentDuration;
+
+    const validSlots = [];
+
+    for (
+      let currentMinutes = startMinutes;
+      currentMinutes + duration <= endMinutes;
+      currentMinutes += duration
+    ) {
+      const slotEnd = currentMinutes + duration;
+
+      const formatTime = (minutes) => {
+        const hours = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+
+        return `${String(hours).padStart(2, "0")}:${String(
+          mins,
+        ).padStart(2, "0")}`;
+      };
+
+      validSlots.push(
+        `${formatTime(currentMinutes)} - ${formatTime(slotEnd)}`
+      );
+    }
+
+    // 5C. Check whether requested slot is valid
+    if (!validSlots.includes(timeSlot.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid time slot. Please select an available slot.",
+      });
+    }
+
+
     // 6. Check existing appointment for selected slot
     const existingAppointment = await Appointment.findOne({
       doctor: doctorId,

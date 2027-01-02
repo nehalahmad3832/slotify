@@ -782,3 +782,66 @@ export const getDoctorDashboardStats = async (req, res) => {
     });
   }
 };
+// Get confirmed appointment slip for logged-in patient
+export const getAppointmentSlip = async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+
+    // 1. Validate appointment ID
+    if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment ID",
+      });
+    }
+
+    // 2. Find appointment belonging to logged-in patient
+    const appointment = await Appointment.findOne({
+      _id: appointmentId,
+      patient: req.user._id,
+      status: "confirmed",
+    })
+      .populate("patient", "name email")
+      .populate({
+        path: "doctor",
+        select: "specialization qualification consultationFee",
+        populate: {
+          path: "user",
+          select: "name email",
+        },
+      });
+
+    // 3. Check appointment
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: "Confirmed appointment not found",
+      });
+    }
+
+    // 4. Return slip details
+    return res.status(200).json({
+      success: true,
+      message: "Appointment slip fetched successfully",
+      slip: {
+        appointmentId: appointment._id,
+        tokenNumber: appointment.tokenNumber,
+        patient: appointment.patient,
+        doctor: appointment.doctor,
+        appointmentDate: appointment.appointmentDate,
+        timeSlot: appointment.timeSlot,
+        reason: appointment.reason,
+        status: appointment.status,
+        consultationFee: appointment.doctor.consultationFee,
+      },
+    });
+
+  } catch (error) {
+    console.error("Get Appointment Slip Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch appointment slip",
+    });
+  }
+};

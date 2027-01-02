@@ -456,3 +456,52 @@ export const deleteDoctorAdmin = async (req, res) => {
     });
   }
 };
+
+// @desc    Admin gets all patients
+// @route   GET /api/admin/patients
+// @access  Admin
+export const getAllPatientsAdmin = async (req, res) => {
+  try {
+    const { search } = req.query;
+
+    // Build filter
+    const filter = {
+      role: "patient",
+    };
+
+    // Search patients by name or email
+    if (search) {
+      filter.$or = [
+        {
+          name: {
+            $regex: search,
+            $options: "i",
+          },
+        },
+        {
+          email: {
+            $regex: search,
+            $options: "i",
+          },
+        },
+      ];
+    }
+
+    const patients = await User.find(filter)
+      .select("-password")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: patients.length,
+      patients,
+    });
+  } catch (error) {
+    console.error("Get All Patients Admin Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch patients",
+    });
+  }
+};

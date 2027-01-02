@@ -546,3 +546,83 @@ export const getPatientDetailsAdmin = async (req, res) => {
     });
   }
 };
+// @desc    Admin gets a patient's appointment history
+// @route   GET /api/admin/patients/:patientId/appointments
+// @access  Admin
+export const getPatientAppointmentsAdmin = async (req, res) => {
+  try {
+    const { patientId } = req.params;
+    const { status } = req.query;
+
+    // Validate patient ID
+    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid patient ID",
+      });
+    }
+
+    // Check if patient exists
+    const patient = await User.findOne({
+      _id: patientId,
+      role: "patient",
+    }).select("name email");
+
+    if (!patient) {
+      return res.status(404).json({
+        success: false,
+        message: "Patient not found",
+      });
+    }
+
+    // Validate appointment status
+    const allowedStatuses = [
+      "pending",
+      "confirmed",
+      "cancelled",
+      "completed",
+    ];
+
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment status",
+      });
+    }
+
+    // Build appointment filter
+    const filter = {
+      patient: patientId,
+    };
+
+    if (status) {
+      filter.status = status;
+    }
+
+    // Fetch patient's appointments
+    const appointments = await Appointment.find(filter)
+      .populate({
+        path: "doctor",
+        select: "specialization qualification consultationFee",
+        populate: {
+          path: "user",
+          select: "name email",
+        },
+      })
+      .sort({ appointmentDate: -1, createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      patient,
+      count: appointments.length,
+      appointments,
+    });
+  } catch (error) {
+    console.error("Get Patient Appointments Admin Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch patient appointments",
+    });
+  }
+};
